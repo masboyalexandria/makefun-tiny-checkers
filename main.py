@@ -1,7 +1,5 @@
-# Tiny checkers engine, plain Python (no compressed payload, no exec):
-# alpha-beta with forced-capture quiescence, iterative deepening under a
-# fixed node budget, so replays play the same moves. It plays the house
-# ladder through the env at MAKEFUN_ENV_URL: POST /game, POST /move.
+# Tiny checkers engine, plain Python (no compressed payload, no exec).
+# Alpha-beta + forced-capture quiescence, iterative deepening, fixed nodes.
 import json,os,sys,urllib.request,urllib.error
 E=os.environ.get("MAKEFUN_ENV_URL") or sys.exit("MAKEFUN_ENV_URL is not set")
 F="abcdefgh"
@@ -16,19 +14,20 @@ for i in range(32):
    l=a2*4+(g2-a2%2)//2 if 0<=a2<8 and 0<=g2<8 else -1
    d.append((j,l,dr))
  D.append(d)
+A=[0,0,2,4,7,11,16,0]
 MV=[];KV=[]
 for i in range(32):
  r=i//4;f=(i%4)*2+r%2
- MV.append(100+6*r+(7 if r==0 else 0)+(3 if f in(3,4) else 0))
- KV.append(175+(3 if f in(2,3,4,5) else 0)+(2 if r in(3,4) else 0))
+ MV.append(A[r]+(3 if 2<=r<=5 and 2<=f<=5 else 0)-(1 if f==0 or f==7 else 0)+(8 if r==0 and f in(2,6) else 4 if r==0 and f==4 else 0))
+ KV.append(3*(min(f,7-f)+min(r,7-r))-6)
 def ev(b):
- t=0
+ t=0;m=0;n=0
  for i,p in enumerate(b):
-  if p=='b':t+=MV[i]
-  elif p=='B':t+=KV[i]
-  elif p=='w':t-=MV[31-i]
-  elif p=='W':t-=KV[31-i]
- return t
+  if p=='b':t+=MV[i];m+=100;n+=1
+  elif p=='B':t+=KV[i];m+=130;n+=1
+  elif p=='w':t-=MV[31-i];m-=100;n+=1
+  elif p=='W':t-=KV[31-i];m-=130;n+=1
+ return t+m+int(m*(24-n)/96)
 def jm(b,s,i,k,p,c,r):
  fw=1 if s=='b' else -1
  y=0
@@ -68,7 +67,7 @@ def un(b,m,p):
  b[m[0][-1]]='.';b[m[0][0]]=p
  for x,q in m[1]:b[x]=q
 def ky(s):
- return lambda x:(-sum(100 if q.islower() else 175 for _,q in x[1]),-(x[0][-1]//4 if s=='b' else 7-x[0][-1]//4))
+ return lambda x:(-sum(100 if q.islower() else 130 for _,q in x[1]),-(x[0][-1]//4 if s=='b' else 7-x[0][-1]//4))
 N=0;LM=20000
 class O(Exception):pass
 def sc(b,s,d,a,be,pl,nc):
